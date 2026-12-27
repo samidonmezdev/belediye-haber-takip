@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İlan Arşivi (2022-2026) - Kamu İlan Takip</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .ilan-row { cursor: pointer; }
+        .detail-pre {
+            white-space: pre-wrap;
+            max-height: 420px;
+            overflow-y: auto;
+            font-size: 0.875rem;
+            background: #f8f9fa;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <main class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Memurlar.net İlan Arşivi & Yıllık Alım Özeti (2022 - 2026)</h1>
+            <a href="/" class="btn btn-outline-primary">Güncel İlanlar</a>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-dark text-white fw-semibold">
+                Yıllara Göre Açıktan Yazılım / Bilgisayar Mühendisi & Bilişim Alım Özeti
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-striped align-middle mb-0 text-center">
+                    <thead class="table-secondary">
+                        <tr>
+                            <th>Yıl</th>
+                            <th>Tüm Eşleşen İlan</th>
+                            <th>Yazılım / Bilişim İlanı</th>
+                            <th>Doğrudan Bilişim / SBP</th>
+                            <th>Karma İlan (SBP Hariç)</th>
+                            <th>Net Bilişim Kadrosu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for y in yillik_ozet %}
+                        <tr>
+                            <td class="fw-bold">
+                                <a href="/arsiv?yil={{ y.yil }}&sadece_bilisim={{ sadece_bilisim }}&sbp_gizle={{ sbp_gizle }}">{{ y.yil }}</a>
+                            </td>
+                            <td>{{ y.toplam_ilan }}</td>
+                            <td class="fw-semibold text-primary">{{ y.it_ilan }}</td>
+                            <td>{{ y.sbp_ilan }} ilan ({{ y.sbp_kadro }} kişi)</td>
+                            <td>
+                                <a href="/arsiv?yil={{ y.yil }}&sadece_bilisim=1&sbp_gizle=1" class="text-decoration-none">
+                                    {{ y.karma_ilan }} ilan (+{{ y.karma_kadro }} kişi)
+                                </a>
+                            </td>
+                            <td class="fw-bold text-success">{{ y.net_kadro }} kişi</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <form id="filterForm" method="get" action="/arsiv" class="row g-2 mb-3 align-items-center bg-white p-3 border rounded shadow-sm">
+            <div class="col-md-4">
+                <input type="search" name="q" class="form-control" placeholder="Kurum, başlık veya içerikte ara..." value="{{ q }}">
+            </div>
+            <div class="col-md-2">
+                <select name="yil" class="form-select" onchange="this.form.submit()">
+                    <option value="">Tüm Yıllar</option>
+                    {% for y in yillik_ozet %}
+                    <option value="{{ y.yil }}" {% if secili_yil == y.yil %}selected{% endif %}>{{ y.yil }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="sadece_bilisim" class="form-select" onchange="this.form.submit()">
+                    <option value="1" {% if sadece_bilisim == 1 %}selected{% endif %}>Yazılım / Bilişim</option>
+                    <option value="0" {% if sadece_bilisim == 0 %}selected{% endif %}>Tüm Eşleşenler (761)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="sbpGizleSwitch" name="sbp_gizle" value="1" {% if sbp_gizle == 1 %}checked{% endif %} onchange="this.form.submit()">
+                    <label class="form-check-label fw-semibold" for="sbpGizleSwitch">SBP İlanlarını Gizle</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100">Filtrele</button>
+                <a href="/arsiv" class="btn btn-outline-secondary">Sıfırla</a>
+            </div>
+        </form>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <p class="text-muted mb-0">
+                Gösterilen: <strong>{{ total_count }}</strong> ilan
+                {% if sbp_gizle == 1 %}<span class="badge bg-warning text-dark ms-1">SBP Gizlendi</span>{% endif %}
+            </p>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="openSelectedDetails()">
+                    Seçilenlerin Detayını Aç (<span id="selectedCount">0</span>)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="filterOnlySelected()">
+                    Sadece Seçilenleri Göster
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark" onclick="resetSelectionFilter()">
+                    Tümünü Göster / Kapat
+                </button>
+            </div>
+        </div>
+
+        <div class="table-responsive bg-white border rounded shadow-sm">
+            <table class="table table-hover table-sm align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 40px;" class="text-center">
+                            <input type="checkbox" class="form-check-input" id="selectAllBox" onclick="toggleSelectAll(this)">
+                        </th>
+                        <th style="width: 105px;">Tarih</th>
+                        <th style="width: 200px;">Kategori</th>
+                        <th style="width: 85px;" class="text-center">Kadro</th>
+                        <th>Başlık (Detay için tıklayın)</th>
+                        <th style="width: 165px;" class="text-end">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ilan in ilanlar %}
+                    <tr class="ilan-row" data-ilan-id="{{ ilan.id }}" onclick="toggleDetail({{ ilan.id }}, event)">
+                        <td class="text-center" onclick="event.stopPropagation()">
+                            <input type="checkbox" class="form-check-input ilan-check" value="{{ ilan.id }}" onchange="updateSelectedCount()">
+                        </td>
+                        <td class="text-nowrap">{{ ilan.kaynak_tarih or "-" }}</td>
+                        <td>
+                            {% if ilan.kategori == "Bilişim / SBP" %}
+                            <span class="badge bg-primary">{{ ilan.kategori }}</span>
+                            {% elif ilan.kategori == "Karma (Yazılım/Bilgisayar)" %}
+                            <span class="badge bg-info text-dark">{{ ilan.kategori }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ ilan.kategori }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center fw-bold">
+                            {% if ilan.bilisim_kadro is not none %}
+                                {{ ilan.bilisim_kadro }}
+                            {% elif ilan.toplam_kadro %}
+                                <span class="text-muted" title="Karma ilandaki toplam kadro">~{{ ilan.toplam_kadro }}*</span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="fw-medium">{{ ilan.baslik or "Başlıksız ilan" }}</td>
+                        <td class="text-end text-nowrap" onclick="event.stopPropagation()">
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleDetail({{ ilan.id }}, event)">Detay</button>
+                            <a href="{{ ilan.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark">Kaynağı Aç</a>
+                        </td>
+                    </tr>
+                    <tr id="detail-{{ ilan.id }}" class="detail-row d-none bg-light" data-ilan-id="{{ ilan.id }}">
+                        <td colspan="6" class="p-3">
+                            <div class="card border-primary">
+                                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-2">
+                                    <span><strong>[ID: {{ ilan.id }}]</strong> {{ ilan.baslik }} ({{ ilan.kaynak_tarih }})</span>
+                                    <a href="{{ ilan.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light">Memurlar.net Sayfası ↗</a>
+                                </div>
+                                <div class="card-body">
+                                    {% if ilan.onecikan_satirlar %}
+                                    <div class="mb-3">
+                                        <h6 class="fw-bold text-primary mb-2">Öne Çıkan Yazılım / Bilgisayar / Mühendislik Satırları:</h6>
+                                        <ul class="small mb-0">
+                                            {% for satir in ilan.onecikan_satirlar %}
+                                            <li class="mb-1">{{ satir }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                    {% endif %}
+                                    <h6 class="fw-bold mb-2">İlan Tam Metni:</h6>
+                                    <pre class="detail-pre p-3 border rounded mb-0">{{ ilan.temiz_icerik }}</pre>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">Arşivde eşleşen ilan bulunamadı.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        function toggleDetail(id, event) {
+            if (event) event.stopPropagation();
+            const row = document.getElementById('detail-' + id);
+            if (row) {
+                row.classList.toggle('d-none');
+            }
+        }
+
+        function updateSelectedCount() {
+            const checked = document.querySelectorAll('.ilan-check:checked').length;
+            document.getElementById('selectedCount').textContent = checked;
+        }
+
+        function toggleSelectAll(master) {
+            document.querySelectorAll('.ilan-row:not(.d-none) .ilan-check').forEach(cb => {
+                cb.checked = master.checked;
+            });
+            updateSelectedCount();
+        }
+
+        function openSelectedDetails() {
+            document.querySelectorAll('.ilan-check:checked').forEach(cb => {
+                const detailRow = document.getElementById('detail-' + cb.value);
+                if (detailRow) detailRow.classList.remove('d-none');
+            });
+        }
+
+        function filterOnlySelected() {
+            const selectedIds = new Set(
+                Array.from(document.querySelectorAll('.ilan-check:checked')).map(cb => cb.value)
+            );
+            if (selectedIds.size === 0) return;
+            document.querySelectorAll('.ilan-row').forEach(row => {
+                const id = row.getAttribute('data-ilan-id');
+                const detailRow = document.getElementById('detail-' + id);
+                if (selectedIds.has(id)) {
+                    row.classList.remove('d-none');
+                    if (detailRow) detailRow.classList.remove('d-none');
+                } else {
+                    row.classList.add('d-none');
+                    if (detailRow) detailRow.classList.add('d-none');
+                }
+            });
+        }
+
+        function resetSelectionFilter() {
+            document.querySelectorAll('.ilan-row').forEach(row => row.classList.remove('d-none'));
+            document.querySelectorAll('.detail-row').forEach(row => row.classList.add('d-none'));
+        }
+    </script>
+</body>
+</html>

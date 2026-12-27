@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Başvuru ve İlan Takvimi</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .cal-cell {
+            min-height: 110px;
+            vertical-align: top;
+            width: 14.28%;
+        }
+        .cal-cell.other-month {
+            background-color: #f8f9fa;
+            color: #adb5bd;
+        }
+        .cal-cell.today {
+            background-color: #fff3cd;
+        }
+        .cal-event {
+            display: block;
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            margin-top: 4px;
+            border-radius: 4px;
+            text-decoration: none;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="container py-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <h2 class="mb-0">📅 Takip Edilen İlanlar ve Başvuru Takvimi</h2>
+                <small class="text-muted">Takibe aldığınız ilanların başvuru, sınav ve sonuç tarihleri otomatik olarak buraya işlenir.</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/takvim.ics" class="btn btn-success">
+                    📥 Takvimi İndir (.ics)
+                </a>
+                <a href="/" class="btn btn-outline-secondary">
+                    ← İlan Listesine Dön
+                </a>
+            </div>
+        </div>
+
+        <!-- Aylık Takvim Görünümü -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <a href="/takvim?yil={{ onceki_yil }}&ay={{ onceki_ay }}" class="btn btn-sm btn-outline-light">← Önceki Ay</a>
+                <h5 class="mb-0 fw-bold">{{ secili_ay_adi }} {{ secili_yil }}</h5>
+                <a href="/takvim?yil={{ sonraki_yil }}&ay={{ sonraki_ay }}" class="btn btn-sm btn-outline-light">Sonraki Ay →</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered mb-0">
+                        <thead class="table-secondary text-center">
+                            <tr>
+                                <th>Pzt</th>
+                                <th>Sal</th>
+                                <th>Çar</th>
+                                <th>Per</th>
+                                <th>Cum</th>
+                                <th>Cmt</th>
+                                <th>Paz</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for hafta in ay_gunleri %}
+                            <tr>
+                                {% for gun in hafta %}
+                                {% set gun_iso = gun.isoformat() %}
+                                <td class="cal-cell {% if gun.month != secili_ay %}other-month{% endif %} {% if gun_iso == bugun_iso %}today{% endif %}">
+                                    <div class="d-flex justify-content-between">
+                                        <span class="fw-bold small">{{ gun.day }}</span>
+                                        {% if gun_iso == bugun_iso %}
+                                        <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">Bugün</span>
+                                        {% endif %}
+                                    </div>
+                                    {% for ev in gun_etkinlikleri.get(gun_iso, []) %}
+                                    <a href="/ilan/{{ ev.ilan_id }}"
+                                       class="cal-event {% if 'son' in ev.etkinlik_baslik.lower() %}bg-danger text-white{% elif 'başlang' in ev.etkinlik_baslik.lower() %}bg-success text-white{% else %}bg-primary text-white{% endif %}"
+                                       title="{{ ev.kurum }} — {{ ev.etkinlik_baslik }}: {{ ev.aciklama }}">
+                                        <strong>{{ ev.etkinlik_baslik }}:</strong> {{ ev.kurum }}
+                                    </a>
+                                    {% endfor %}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Kronolojik Tarih Listesi -->
+            <div class="col-lg-7 mb-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-primary text-white fw-bold">
+                        ⏳ Kronolojik Etkinlik ve Son Başvuru Listesi ({{ etkinlikler | length }})
+                    </div>
+                    <div class="card-body p-0">
+                        {% if etkinlikler %}
+                        <ul class="list-group list-group-flush">
+                            {% for ev in etkinlikler %}
+                            <li class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <span class="badge {% if 'son' in ev.etkinlik_baslik.lower() %}bg-danger{% elif 'başlang' in ev.etkinlik_baslik.lower() %}bg-success{% else %}bg-primary{% endif %} me-1">
+                                        {{ ev.etkinlik_baslik }}
+                                    </span>
+                                    <a href="/ilan/{{ ev.ilan_id }}" class="fw-bold text-decoration-none text-dark">
+                                        {{ ev.kurum }}
+                                    </a>
+                                    <div class="small text-muted">{{ ev.ilan_baslik }}</div>
+                                    {% if ev.aciklama %}
+                                    <div class="small text-secondary mt-1">{{ ev.aciklama }}</div>
+                                    {% endif %}
+                                </div>
+                                <div class="text-end text-nowrap">
+                                    <div class="fw-bold">{{ ev.tarih }}</div>
+                                    {% if ev.kalan_gun is not none %}
+                                        {% if ev.kalan_gun < 0 %}
+                                        <span class="badge bg-secondary">{{ -ev.kalan_gun }} gün geçti</span>
+                                        {% elif ev.kalan_gun == 0 %}
+                                        <span class="badge bg-warning text-dark">Bugün!</span>
+                                        {% elif ev.kalan_gun <= 3 %}
+                                        <span class="badge bg-danger">{{ ev.kalan_gun }} gün kaldı</span>
+                                        {% else %}
+                                        <span class="badge bg-info text-dark">{{ ev.kalan_gun }} gün kaldı</span>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        <div class="p-4 text-center text-muted">
+                            Henüz takibe alınmış bir ilana ait takvim etkinliği bulunmuyor. İlan listesinden veya detay sayfasından <strong>"☆ Takibe Al"</strong> butonuna tıklayarak tarihleri takvime ekleyebilirsiniz.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Takip Edilen İlanlar Listesi -->
+            <div class="col-lg-5 mb-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-warning text-dark fw-bold">
+                        ⭐ Takip Edilen İlanlar ({{ takip_edilen_ilanlar | length }})
+                    </div>
+                    <div class="card-body p-0">
+                        {% if takip_edilen_ilanlar %}
+                        <ul class="list-group list-group-flush">
+                            {% for ilan in takip_edilen_ilanlar %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <a href="/ilan/{{ ilan.id }}" class="fw-bold text-dark text-decoration-none">{{ ilan.kurum }}</a>
+                                    <div class="small text-muted">{{ ilan.baslik }} ({{ ilan.tarih }})</div>
+                                </div>
+                                <form method="post" action="/ilan/{{ ilan.id }}/takip">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Takipten Çıkar</button>
+                                </form>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        <div class="p-4 text-center text-muted">
+                            Takip edilen ilan yok.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
